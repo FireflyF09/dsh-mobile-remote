@@ -2,6 +2,7 @@
 // 原生 App：抽屉导航（首页/会话/设置）+ 通知 + 连接配置 + 扫码连接。
 // 界面与功能对齐网页端 dsh-mobile-remote（DeepSeek 配色，Claude 式布局）。
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,6 +40,19 @@ import 'screens/update_screen.dart';
 final AppStore store = AppStore();
 final AppStore _defaultStore = store;
 
+/// 自用构建：只对这台服务器的地址放行自签 HTTPS 证书，其余主机仍严格校验。
+/// 对应依赖方给 103.239.245.69 安装的 CA 证书；如服务器 IP 变化需同步修改。
+class _TrustServerOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context);
+    client.badCertificateCallback = (X509Certificate cert, String host, int port) {
+      return host == '103.239.245.69';
+    };
+    return client;
+  }
+}
+
 /// 全局导航 key（悬浮球面板等跨页面入口用）。
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -58,6 +72,7 @@ void openNotificationsScreen({VoidCallback? onOpenSession}) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = _TrustServerOverrides();
   await AppLog.instance.init();
   AppLog.instance.log(
     'main: 启动，baseUrl=${api.baseUrl.isNotEmpty ? "已配置" : "空"}',
